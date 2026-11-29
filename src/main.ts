@@ -934,7 +934,7 @@ async function toggleMini() {
     if (miniWin) return miniWin.close();
     // ~13% of the screen width: readable on 4K, not huge on 720p. Contents scale with the window (vw units).
     const width = Math.round(Math.min(560, Math.max(240, screen.width * 0.13)));
-    const win = await documentPictureInPicture!.requestWindow({ width, height: Math.round(width * 0.36) });
+    const win = await documentPictureInPicture!.requestWindow({ width, height: Math.round(width * 0.44) });
     // Clone the style tags: re-serialising cssRules drops shorthands like `background: var(--x)`.
     win.document.head.append(...[...document.querySelectorAll('style, link[rel="stylesheet"]')].map(n => n.cloneNode(true)));
     win.document.documentElement.dataset.theme = theme;
@@ -956,22 +956,26 @@ function renderMini() {
     const roundOver = !!cls && pool.length === 0 && cls.students.some(s => s.status === "present");
     const showPick = picked && !picking;
     miniWin.document.title = cls?.name ?? document.title;
+    // Score row and buttons always render (disabled/hidden until a pick lands) so nothing shifts during a roll.
     const scoreBtn = (delta: number) => iconBtn(delta > 0 ? "plus" : "minus",
-        t(delta > 0 ? "students.plusPoint" : "students.minusPoint", { name: picked!.name }),
-        () => adjustScore(cls!, picked!, delta), `mini-score ${delta > 0 ? "plus" : "minus"}`);
+        t(delta > 0 ? "students.plusPoint" : "students.minusPoint", { name: picked?.name ?? "" }),
+        () => adjustScore(cls!, picked!, delta), `mini-score ${delta > 0 ? "plus" : "minus"}`, { disabled: !showPick });
     miniWin.document.body.replaceChildren(h("div", { class: `hero mini${showPick ? " has-pick" : ""}${picking ? " shuffling" : ""}` },
         h("div", { class: "mini-top" },
             h("div", { class: "hero-name", id: "hero-name" }, showPick ? picked.name : picking ? "…" : t(roundOver ? "hero.everyoneHadTurn" : "hero.whosNext")),
-            showPick ? h("span", { class: `hero-score-val${picked.score > 0 ? " pos" : picked.score < 0 ? " neg" : ""}` }, fmtScore(picked.score)) : null,
+            h("span", { class: `hero-score-val${showPick && picked.score > 0 ? " pos" : showPick && picked.score < 0 ? " neg" : ""}`, style: showPick ? "" : "visibility: hidden" }, showPick ? fmtScore(picked.score) : "0"),
         ),
         h("div", { class: "mini-row" },
-            showPick ? scoreBtn(-1) : null,
+            scoreBtn(-1),
             cls && roundOver
                 ? button([icon("reset"), t("round.new")], () => resetRound(cls), "btn btn-primary mini-next")
                 : button([icon("shuffle"), t("mini.next")], pick, "btn btn-primary mini-next", { disabled: picking || !pool.length }),
-            showPick ? scoreBtn(1) : null,
+            scoreBtn(1),
         ),
     ));
+    // Shrink long names to fit on one line; ellipsis stays as the last resort.
+    const name = miniWin.document.getElementById("hero-name")!;
+    for (let rem = 1.5; name.scrollWidth > name.clientWidth && rem >= 0.8; rem -= 0.1) name.style.fontSize = `${rem}rem`;
 }
 
 function renderMainPanel() {

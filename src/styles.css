@@ -842,6 +842,7 @@ kbd {
   text-align: center;
   gap: 14px;
   min-height: clamp(240px, 34vh, 380px);
+  flex-shrink: 0; /* grow to fit long names instead of being squeezed by .stage-inner */
   padding: 36px 24px;
   border-radius: 28px;
   background:
@@ -882,7 +883,7 @@ kbd {
 }
 
 .hero-name {
-  font-size: clamp(2.4rem, 6vw, 5.6rem);
+  font-size: clamp(2rem, 4.5vw, 4.2rem);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 1.05;
@@ -1628,14 +1629,15 @@ body:has(> .hero.mini) {
 }
 .mini-top {
   display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.6rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
   max-width: 100%;
 }
 .hero.mini .hero-name,
 .hero.mini:not(.has-pick):not(.shuffling) .hero-name {
   font-size: 1.6rem;
+  line-height: 1.8rem; /* fixed in rem so fit-shrinking the name doesn't change the row height */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1644,7 +1646,8 @@ body:has(> .hero.mini) {
   font-size: 1.2rem;
 }
 .hero.mini .hero-score-val {
-  font-size: 1.1rem;
+  font-size: 0.9rem;
+  opacity: 0.6;
 }
 .mini-row {
   display: flex;
