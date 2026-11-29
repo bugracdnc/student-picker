@@ -935,7 +935,9 @@ function studentCard(cls: ClassItem, s: Student) {
 
 async function toggleMini() {
     if (miniWin) return miniWin.close();
-    const win = await documentPictureInPicture!.requestWindow({ width: 340, height: 230 });
+    // ~13% of the screen width: readable on 4K, not huge on 720p. Contents scale with the window (vw units).
+    const width = Math.round(Math.min(560, Math.max(240, screen.width * 0.13)));
+    const win = await documentPictureInPicture!.requestWindow({ width, height: Math.round(width * 0.36) });
     // Clone the style tags: re-serialising cssRules drops shorthands like `background: var(--x)`.
     win.document.head.append(...[...document.querySelectorAll('style, link[rel="stylesheet"]')].map(n => n.cloneNode(true)));
     win.document.documentElement.dataset.theme = theme;
@@ -957,18 +959,21 @@ function renderMini() {
     const roundOver = !!cls && pool.length === 0 && cls.students.some(s => s.status === "present");
     const showPick = picked && !picking;
     miniWin.document.title = cls?.name ?? document.title;
+    const scoreBtn = (delta: number) => iconBtn(delta > 0 ? "plus" : "minus",
+        t(delta > 0 ? "students.plusPoint" : "students.minusPoint", { name: picked!.name }),
+        () => adjustScore(cls!, picked!, delta), `mini-score ${delta > 0 ? "plus" : "minus"}`);
     miniWin.document.body.replaceChildren(h("div", { class: `hero mini${showPick ? " has-pick" : ""}${picking ? " shuffling" : ""}` },
-        h("div", { class: "hero-name", id: "hero-name" }, showPick ? picked.name : picking ? "…" : t(roundOver ? "hero.everyoneHadTurn" : "hero.whosNext")),
-        showPick
-            ? h("div", { class: "hero-score" },
-                button([icon("minus"), "1"], () => adjustScore(cls!, picked, -1), "btn btn-soft score-pill minus"),
-                h("span", { class: `hero-score-val${picked.score > 0 ? " pos" : picked.score < 0 ? " neg" : ""}` }, fmtScore(picked.score)),
-                button([icon("plus"), "1"], () => adjustScore(cls!, picked, 1), "btn btn-soft score-pill plus"),
-            )
-            : null,
-        cls && roundOver
-            ? button([icon("reset"), t("round.start")], () => resetRound(cls), "btn btn-primary mini-next")
-            : button([icon("shuffle"), t("mini.next")], pick, "btn btn-primary mini-next", { disabled: picking || !pool.length }),
+        h("div", { class: "mini-top" },
+            h("div", { class: "hero-name", id: "hero-name" }, showPick ? picked.name : picking ? "…" : t(roundOver ? "hero.everyoneHadTurn" : "hero.whosNext")),
+            showPick ? h("span", { class: `hero-score-val${picked.score > 0 ? " pos" : picked.score < 0 ? " neg" : ""}` }, fmtScore(picked.score)) : null,
+        ),
+        h("div", { class: "mini-row" },
+            showPick ? scoreBtn(-1) : null,
+            cls && roundOver
+                ? button([icon("reset"), t("round.new")], () => resetRound(cls), "btn btn-primary mini-next")
+                : button([icon("shuffle"), t("mini.next")], pick, "btn btn-primary mini-next", { disabled: picking || !pool.length }),
+            showPick ? scoreBtn(1) : null,
+        ),
     ));
 }
 
