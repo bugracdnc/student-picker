@@ -32,6 +32,9 @@ let studentQuery = "";
 let selectMode = false;
 const selected = new Set<string>();
 let theme = readTheme();
+let miniWin: Window | null = null;
+// Document Picture-in-Picture: Chromium-only, not yet in TypeScript's DOM lib.
+declare const documentPictureInPicture: { requestWindow(o?: { width?: number; height?: number }): Promise<Window> } | undefined;
 
 /* ========== Helpers ========== */
 
@@ -410,13 +413,18 @@ async function shuffleAnimation(pool: Student[], chosen: Student) {
         let name = prev;
         while (name === prev) name = pool[Math.floor(Math.random() * pool.length)].name;
         prev = name;
-        const el = document.getElementById("hero-name");
-        if (el) el.textContent = name;
+        setHeroName(name);
         await wait(delay);
         delay *= 1.14;
     }
-    const el = document.getElementById("hero-name");
-    if (el) el.textContent = chosen.name;
+    setHeroName(chosen.name);
+}
+
+function setHeroName(name: string) {
+    for (const doc of [document, miniWin?.document]) {
+        const el = doc?.getElementById("hero-name");
+        if (el) el.textContent = name;
+    }
 }
 
 async function pick() {
@@ -599,6 +607,7 @@ function readTheme(): "dark" | "light" {
 function toggleTheme() {
     theme = theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = theme;
+    if (miniWin) miniWin.document.documentElement.dataset.theme = theme;
     try {
         localStorage.setItem(THEME_KEY, theme);
     } catch { /* ignore */ }
@@ -720,6 +729,9 @@ function renderControlsPanel() {
             }, LANGUAGE_NAMES[code].short)),
         ),
         iconBtn(theme === "dark" ? "sun" : "moon", t(theme === "dark" ? "header.lightMode" : "header.darkMode"), toggleTheme),
+        ...(typeof documentPictureInPicture !== "undefined"
+            ? [iconBtn("pip", t(miniWin ? "header.closeMini" : "header.mini"), toggleMini)]
+            : []),
         ...(document.fullscreenEnabled
             ? [iconBtn(document.fullscreenElement ? "shrink" : "expand", t(document.fullscreenElement ? "header.exitFullscreen" : "header.fullscreen"), toggleFullscreen)]
             : []),
@@ -918,7 +930,52 @@ function studentCard(cls: ClassItem, s: Student) {
     );
 }
 
+async function toggleMini() {
+    if (miniWin) return miniWin.close();
+    // ~13% of the screen width: readable on 4K, not huge on 720p. Contents scale with the window (vw units).
+    const width = Math.round(Math.min(560, Math.max(240, screen.width * 0.13)));
+    const win = await documentPictureInPicture!.requestWindow({ width, height: Math.round(width * 0.36) });
+    // Clone the style tags: re-serialising cssRules drops shorthands like `background: var(--x)`.
+    win.document.head.append(...[...document.querySelectorAll('style, link[rel="stylesheet"]')].map(n => n.cloneNode(true)));
+    win.document.documentElement.dataset.theme = theme;
+    win.document.documentElement.lang = getLang();
+    win.addEventListener("pagehide", () => {
+        miniWin = null;
+        renderControlsPanel();
+    });
+    miniWin = win;
+    renderControlsPanel();
+    renderMini();
+}
+
+function renderMini() {
+    if (!miniWin) return;
+    const cls = currentClass();
+    const pool = cls ? availableIn(cls) : [];
+    const picked = cls && lastPick?.classId === cls.id ? cls.students.find(s => s.id === lastPick!.studentId) ?? null : null;
+    const roundOver = !!cls && pool.length === 0 && cls.students.some(s => s.status === "present");
+    const showPick = picked && !picking;
+    miniWin.document.title = cls?.name ?? document.title;
+    const scoreBtn = (delta: number) => iconBtn(delta > 0 ? "plus" : "minus",
+        t(delta > 0 ? "students.plusPoint" : "students.minusPoint", { name: picked!.name }),
+        () => adjustScore(cls!, picked!, delta), `mini-score ${delta > 0 ? "plus" : "minus"}`);
+    miniWin.document.body.replaceChildren(h("div", { class: `hero mini${showPick ? " has-pick" : ""}${picking ? " shuffling" : ""}` },
+        h("div", { class: "mini-top" },
+            h("div", { class: "hero-name", id: "hero-name" }, showPick ? picked.name : picking ? "…" : t(roundOver ? "hero.everyoneHadTurn" : "hero.whosNext")),
+            showPick ? h("span", { class: `hero-score-val${picked.score > 0 ? " pos" : picked.score < 0 ? " neg" : ""}` }, fmtScore(picked.score)) : null,
+        ),
+        h("div", { class: "mini-row" },
+            showPick ? scoreBtn(-1) : null,
+            cls && roundOver
+                ? button([icon("reset"), t("round.new")], () => resetRound(cls), "btn btn-primary mini-next")
+                : button([icon("shuffle"), t("mini.next")], pick, "btn btn-primary mini-next", { disabled: picking || !pool.length }),
+            showPick ? scoreBtn(1) : null,
+        ),
+    ));
+}
+
 function renderMainPanel() {
+    renderMini();
     const cls = currentClass();
     if (!cls) {
         mainPanel.replaceChildren(h("div", { class: "welcome" },
