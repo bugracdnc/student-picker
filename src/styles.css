@@ -1609,3 +1609,29 @@ body.dragging::after {
   gap: 10px;
   line-height: 1.5;
 }
+
+/* Mini picker (Document Picture-in-Picture window) */
+body:has(> .hero.mini) {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+}
+.hero.mini {
+  gap: 10px;
+  padding: 12px;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+}
+.hero.mini .hero-name,
+.hero.mini:not(.has-pick):not(.shuffling) .hero-name {
+  font-size: clamp(1.4rem, 11vw, 2.6rem);
+}
+.hero.mini .score-pill {
+  height: 44px;
+}
+.mini-next {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.15rem;
+}
