@@ -24,9 +24,20 @@ dist-ssr
 *.sw?
 release
 
-# Private working notes, kept on disk only
-docs/presentation/chats/
-docs/presentation/claude-memory/
+# Classroom data never enters this public repo (KVKK): app exports, backups,
+# research event logs, pseudonym keys, surveys, student lists
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.ods
+*.class.json
+*.students.json
+student-picker-*.json
+ogrenci-secici-*
+*anahtar*
+veri/
+data/
 
 # Python bytecode
 __pycache__/
